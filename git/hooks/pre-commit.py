@@ -77,6 +77,7 @@ allowed_path_patterns = [
     r"^flow/util",
     r"^flow/README.md$",
     r"^flow/Makefile$",
+    r"^flow/make$",
     r"^flow/\.bazelversion$",
     r"^flow/\.bazelrc$",
     r"^flow/MODULE\.bazel$",
