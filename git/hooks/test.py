@@ -379,8 +379,6 @@ class TestBlock(unittest.TestCase):
             'build_openroad.sh',
             'docker/Dockerfile.builder',
             'flow/scripts/synth_preamble.tcl',
-            'openroad/syn/BUILD',
-            'openroad/syn/src/synthesis.cpp',
         )
         for path in verific_paths:
             with self.subTest(path=path, case='verific_staged'):
@@ -409,7 +407,7 @@ class TestBlock(unittest.TestCase):
                       result.stderr)
 
     def test_skip_content_patterns_still_skip_all_content(self):
-        for path in ('README.md', 'openroad/syn/src/verific/driver.cc'):
+        for path in ('README.md', 'flow/designs/asap7/hello-vhdl/config.mk'):
             with self.subTest(path=path):
                 self.tearDown()
                 self.setUp()

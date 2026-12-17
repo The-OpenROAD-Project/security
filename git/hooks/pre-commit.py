@@ -222,9 +222,6 @@ skip_content_patterns = [
     r"^(tools/OpenROAD/)?(src|openroad)/gpl/test/large0[1-2].def(ok)?$",
     r"^(tools/OpenROAD/)?(src|openroad)/gpl/test/macro0[1-3].def(ok)?$",
     r"^(tools/OpenROAD/)?(src|openroad)/gpl/test/medium0[1-6].def(ok)?$",
-    r"^(tools/OpenROAD/)?(src|openroad)/syn/src/CMakeLists.txt$",
-    r"^(tools/OpenROAD/)?(src|openroad)/syn/src/verific/CMakeLists.txt$",
-    r"^(tools/OpenROAD/)?(src|openroad)/syn/src/verific/driver.cc$",
     r"^(tools/OpenROAD/)?(src|openroad)/web/dist/index.min.html$",
     r"^(tools/OpenROAD/)?(src|openroad)/web/dist/index.html$",
     r"^(tools/OpenROAD/)?(src|openroad)/web/pnpm-lock.yaml$",
@@ -280,8 +277,6 @@ skip_verific_patterns = [
     r"^flow/designs/src/hello-vhdl/hello_vhdl\.vhd$",
     r"^flow/scripts/synth_preamble\.tcl$",
     r"^flow/scripts/variables\.yaml$",
-    r"^(tools/OpenROAD/)?(src|openroad)/syn/BUILD$",
-    r"^(tools/OpenROAD/)?(src|openroad)/syn/src/synthesis\.cpp$",
 ]
 
 # For large files we keep an md5 hash of the contents to avoid the expense
