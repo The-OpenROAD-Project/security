@@ -359,6 +359,90 @@ class TestBlock(unittest.TestCase):
     def test_gf180_content_allowed(self):
         self.do_test_good_content('gf180 is public')
 
+    def test_verific_content_fails(self):
+        self.do_test_bad_content('enable Verific frontend')
+
+    def test_verification_content_allowed(self):
+        self.do_test_good_content('formal verification flow')
+
+    def test_skip_verific_patterns_allow_verific_but_block_foundry(self):
+        verific_paths = (
+            '.dockerignore',
+            '.gitignore',
+            '.github/workflows/github-actions-yosys-verific-mock.yml',
+            'docs/user/FlowVariables.md',
+            'docs/user/OwnYosys.md',
+            'etc/yosys/verific.bzl',
+            'etc/yosys/test/mock_verific/util/mock_verific.h',
+            'flow/designs/src/hello-vhdl/hello_vhdl.vhd',
+            'flow/scripts/variables.yaml',
+            'build_openroad.sh',
+            'docker/Dockerfile.builder',
+            'flow/scripts/synth_preamble.tcl',
+        )
+        for path in verific_paths:
+            with self.subTest(path=path, case='verific_staged'):
+                self.tearDown()
+                self.setUp()
+                self.add_file(path, 'use Verific parser')
+                precommit.main(args)
+            with self.subTest(path=path, case='foundry_staged'):
+                self.tearDown()
+                self.setUp()
+                self.add_file(path, 'use Verific on tsmc and gf12')
+                with self.assertRaises(SystemExit) as e:
+                    precommit.main(args)
+                self.assertIn('contains blocked content', str(e.exception))
+
+    def test_skip_verific_patterns_in_local_scan(self):
+        self.add_file('flow/scripts/variables.yaml', 'YOSYS_VERIFIC = 1')
+        result = self.scan_local()
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+        with open('flow/scripts/variables.yaml', 'w') as f:
+            f.write('YOSYS_VERIFIC = 1\ngf12_secret = 1\n')
+        result = self.scan_local()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('File flow/scripts/variables.yaml contains blocked content',
+                      result.stderr)
+
+    def test_skip_content_patterns_still_skip_all_content(self):
+        for path in ('README.md', 'flow/designs/asap7/hello-vhdl/config.mk'):
+            with self.subTest(path=path):
+                self.tearDown()
+                self.setUp()
+                self.add_file(path, 'Verific on tsmc and gf12')
+                precommit.main(args)
+
+    def test_verific_still_blocked_in_messages_text_and_refs(self):
+        self.commit('base')
+        self.commit('enable verific frontend')
+        bad = self.rev('HEAD')
+        result = subprocess.run(
+            [sys.executable, precommit_path, '--messages', 'HEAD~1..HEAD'],
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            universal_newlines=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('Message of commit {} contains blocked content'.format(bad),
+                      result.stderr)
+
+        result = subprocess.run(
+            [sys.executable, precommit_path, '--text', '-'],
+            input='Enable Verific build\n',
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            universal_newlines=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('Text on standard input contains blocked content',
+                      result.stderr)
+
+        self.add_remote()
+        self.commit('clean')
+        result = self.git_push('HEAD:refs/heads/verific-support')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('Name of pushed ref contains blocked content',
+                      result.stderr)
+        self.assertFalse(self.on_remote('verific-support'))
+
     ## Commit message tests ##
     def do_test_bad_message(self, text, **kwargs):
         with self.assertRaises(SystemExit) as e:

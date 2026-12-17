@@ -169,8 +169,7 @@ allowed_path_patterns = [
 # them either.
 #
 # Uses compiled expression for performance.
-block_content_patterns = \
-    re.compile(r"""
+_base_content_patterns = r"""
        gf(?!(180|018))\d\d+ # Disallow gf12 but allow gf180
      | tsmc       # eg tsmc65lp
      | \d+lp      # eg 12LP (for Invecus)
@@ -180,8 +179,18 @@ block_content_patterns = \
      | cypress    # eg Cypress Semiconductor
      | rapidus    # eg Rapidus
      | intel(?!l) # eg Intel (but not intelligent)
-     | verific\b  # eg Verific (but not verification)
-    """, re.VERBOSE | re.IGNORECASE)
+"""
+
+_verific_content_pattern = r"""
+       verific\b  # eg Verific (but not verification)
+"""
+
+block_content_patterns = re.compile(
+    _base_content_patterns + "\n|" + _verific_content_pattern,
+    re.VERBOSE | re.IGNORECASE)
+block_non_verific_patterns = re.compile(
+    _base_content_patterns,
+    re.VERBOSE | re.IGNORECASE)
 
 # Files to skip content checks on
 skip_content_patterns = [
@@ -213,11 +222,6 @@ skip_content_patterns = [
     r"^(tools/OpenROAD/)?(src|openroad)/gpl/test/large0[1-2].def(ok)?$",
     r"^(tools/OpenROAD/)?(src|openroad)/gpl/test/macro0[1-3].def(ok)?$",
     r"^(tools/OpenROAD/)?(src|openroad)/gpl/test/medium0[1-6].def(ok)?$",
-    r"^(tools/OpenROAD/)?(src|openroad)/syn/BUILD$",
-    r"^(tools/OpenROAD/)?(src|openroad)/syn/src/CMakeLists.txt$",
-    r"^(tools/OpenROAD/)?(src|openroad)/syn/src/synthesis.cpp$",
-    r"^(tools/OpenROAD/)?(src|openroad)/syn/src/verific/CMakeLists.txt$",
-    r"^(tools/OpenROAD/)?(src|openroad)/syn/src/verific/driver.cc$",
     r"^(tools/OpenROAD/)?(src|openroad)/web/dist/index.min.html$",
     r"^(tools/OpenROAD/)?(src|openroad)/web/dist/index.html$",
     r"^(tools/OpenROAD/)?(src|openroad)/web/pnpm-lock.yaml$",
@@ -233,8 +237,6 @@ skip_content_patterns = [
     r"^tools/yosys/",
     r"^tools/FakeRAM2.0/utils/verilog_exporter.py",
     r"^\.git/",
-    r"^build_openroad.sh$",
-    r"^docker/Dockerfile.builder$",
     r"^flow/designs/rapidus2hp/.*/test/test_params.py$",
     r"^flow/designs/rapidus2hp/utils/run_tests.sh$",
     r"^flow/designs/rapidus2hp/utils/.*.py$",
@@ -251,7 +253,6 @@ skip_content_patterns = [
     r"^flow/designs/rapidus2hp/ibex/rapidus2hp_ibex_tune.yaml$",
     r"^flow/scripts/add_routing_blk.tcl$",
     r"^flow/scripts/floorplan.tcl$",
-    r"^flow/scripts/synth_preamble.tcl",
     r"^flow/test/core_tests.sh$",
     r"^flow/test/smoke.sh$",
     r"^flow/util/cell-veneer/wrap_stdcells.tcl",
@@ -260,6 +261,22 @@ skip_content_patterns = [
     r"^flow/util/calPath.py",
     r"^flow/util/run.sh",
     r"^flow/Makefile$",
+]
+
+# Files to skip only the Verific content check on; other blocked content
+# patterns (foundry/NDA keywords) are still enforced on these files.
+skip_verific_patterns = [
+    r"^\.dockerignore$",
+    r"^\.gitignore$",
+    r"^\.github/workflows/github-actions-yosys-verific-mock\.yml$",
+    r"^build_openroad\.sh$",
+    r"^docker/Dockerfile\.builder$",
+    r"^docs/user/FlowVariables\.md$",
+    r"^docs/user/OwnYosys\.md$",
+    r"^etc/yosys/",
+    r"^flow/designs/src/hello-vhdl/hello_vhdl\.vhd$",
+    r"^flow/scripts/synth_preamble\.tcl$",
+    r"^flow/scripts/variables\.yaml$",
 ]
 
 # For large files we keep an md5 hash of the contents to avoid the expense
@@ -502,9 +519,17 @@ def check_content(name, args, whole_file=False):
         # different (and possibly not contain the keyword).  We check the
         # whole file not just the changed portion.
         lines = run_command(['git', 'show', ':' + name])
+    skip_verific = any(
+        re.search(pattern, name, re.IGNORECASE)
+        for pattern in skip_verific_patterns
+    )
+    if skip_verific and args.verbose:
+        print("Skipping verific content check on {}".format(name))
+    patterns = (block_non_verific_patterns if skip_verific
+                else block_content_patterns)
     for cnt, line in enumerate(lines):
         # re.search matches anywhere in the line
-        if re.search(block_content_patterns, line):
+        if re.search(patterns, line):
             msg = "File {} contains blocked content" \
                 " on line {} :\n  {}" \
                 .format(name,
